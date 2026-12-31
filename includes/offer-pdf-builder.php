@@ -82,6 +82,10 @@ function buildOfferLetterPDF(array $data, ?string $outputPath = null, string $de
     $endDate = trim($data['end_date'] ?? date('d-m-Y', strtotime('+45 days')));
     $issueDate = trim($data['issue_date'] ?? date('d-m-Y'));
     $location = trim($data['location'] ?? 'Hybrid');
+    $stipend = trim($data['stipend'] ?? 'Not disclosed');
+    if ($stipend === '') {
+        $stipend = 'Not disclosed';
+    }
 
     // Parse responsibilities & terms
     $resp = $data['responsibilities'] ?? [];
@@ -167,6 +171,7 @@ function buildOfferLetterPDF(array $data, ?string $outputPath = null, string $de
         'Location'   => $location,
         'Start Date' => $startDate,
         'End Date'   => $endDate,
+        'Stipend'    => $stipend,
     ];
     foreach ($details as $k => $v) {
         $pdf->SetX(12);

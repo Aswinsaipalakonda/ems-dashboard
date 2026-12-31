@@ -29,6 +29,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $startDate = $_POST['start_date'] ?? date('Y-m-d');
     $endDate = $_POST['end_date'] ?? date('Y-m-d', strtotime('+45 days'));
     $location = trim($_POST['location'] ?? 'Hybrid');
+    $stipend = trim($_POST['stipend'] ?? 'Not disclosed');
+    if ($stipend === '') {
+        $stipend = 'Not disclosed';
+    }
     $offerId = trim($_POST['offer_id'] ?? '');
     $responsibilities = trim($_POST['responsibilities'] ?? '');
     $terms = trim($_POST['terms'] ?? '');
@@ -207,6 +211,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         <p style="margin: 2px 0;"><span class="bold-text">Location:</span> <?php echo htmlspecialchars($location); ?></p>
         <p style="margin: 2px 0;"><span class="bold-text">Start Date:</span> <?php echo $startDateFormatted; ?></p>
         <p style="margin: 2px 0;"><span class="bold-text">End Date:</span> <?php echo $endDateFormatted; ?></p>
+        <p style="margin: 2px 0;"><span class="bold-text">Stipend:</span> <?php echo htmlspecialchars($stipend); ?></p>
 
         <div class="section-title" style="margin-top: 12px;">Terms & Conditions:</div>
         <ul>
@@ -263,6 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         'end_date'        => $endDateFormatted,
         'issue_date'      => $issueDateFormatted,
         'location'        => $location,
+        'stipend'         => $stipend,
         'responsibilities'=> array_values($respItems),
         'terms'           => array_values($termsItems)
     ];
@@ -270,9 +276,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     // Save record to database
     $offerDbId = insert(
-        "INSERT INTO offer_letters (offer_id, employee_id, candidate_name, candidate_email, designation, employment_type, duration_text, start_date, end_date, location, responsibilities, terms_conditions, file_path, status, issued_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?)",
-        "sisssssssssssi",
-        [$offerId, $empId, $candidateName, $candidateEmail, $designation, $empType, $durationText, $startDate, $endDate, $location, $responsibilities, $terms, $relFilePath, $_SESSION['user_id']]
+        "INSERT INTO offer_letters (offer_id, employee_id, candidate_name, candidate_email, designation, employment_type, duration_text, start_date, end_date, location, stipend, responsibilities, terms_conditions, file_path, status, issued_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?)",
+        "sissssssssssssi",
+        [$offerId, $empId, $candidateName, $candidateEmail, $designation, $empType, $durationText, $startDate, $endDate, $location, $stipend, $responsibilities, $terms, $relFilePath, $_SESSION['user_id']]
     );
 
     if ($offerDbId) {
@@ -292,6 +298,30 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
 ?>
 
 <div class="main-content">
+    <header class="main-header">
+        <div class="header-left">
+            <button class="sidebar-toggle" type="button" aria-label="Toggle Sidebar">
+                <i class="bi bi-list"></i>
+            </button>
+            <h1 class="page-title mb-0">Generate Offer Letter</h1>
+        </div>
+        <div class="header-right">
+            <div class="dropdown">
+                <div class="user-dropdown" data-bs-toggle="dropdown" role="button">
+                    <img src="<?php echo getAvatar($_SESSION['avatar'] ?? ''); ?>" alt="Avatar" class="user-avatar">
+                    <div class="user-info">
+                        <div class="user-name"><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Admin'); ?></div>
+                        <div class="user-role">Administrator</div>
+                    </div>
+                </div>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="<?php echo url('admin/profile'); ?>"><i class="bi bi-person me-2"></i>Profile</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="<?php echo url('logout'); ?>"><i class="bi bi-box-arrow-left me-2"></i>Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </header>
     <div class="content-wrapper">
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
@@ -398,6 +428,12 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
                                 </div>
                             </div>
 
+                            <!-- Stipend -->
+                            <div class="mb-3">
+                                <label class="form-label font-weight-bold text-dark small">Stipend / Compensation</label>
+                                <input type="text" class="form-control" id="stipendInput" name="stipend" value="Not disclosed" placeholder="e.g., Not disclosed, ₹10,000 / month, Unpaid" style="border-radius: 12px;">
+                            </div>
+
                             <!-- Responsibilities List -->
                             <div class="mb-3">
                                 <label class="form-label font-weight-bold text-dark small">Project Responsibilities (1 per line)</label>
@@ -474,6 +510,7 @@ Submit a final report and presentation outlining your work, achievements, and le
                             <p style="margin: 1px 0;"><strong>Location:</strong> <span id="prevLoc">Hybrid</span></p>
                             <p style="margin: 1px 0;"><strong>Start Date:</strong> <span id="prevStart">--</span></p>
                             <p style="margin: 1px 0;"><strong>End Date:</strong> <span id="prevEnd">--</span></p>
+                            <p style="margin: 1px 0;"><strong>Stipend:</strong> <span id="prevStipend">Not disclosed</span></p>
 
                             <div style="font-weight: 700; margin-top: 10px; margin-bottom: 2px;">Terms & Conditions:</div>
                             <ul id="prevTermsList" style="margin: 2px 0 8px 18px; padding: 0; line-height: 1.5; text-align: justify; text-justify: inter-word;">
@@ -519,6 +556,7 @@ function syncPreview() {
     const sDate = sDateRaw ? formatDate(sDateRaw) : '[Start Date]';
     const eDate = eDateRaw ? formatDate(eDateRaw) : '[End Date]';
     const loc = document.getElementById('loc').value.trim() || 'Hybrid';
+    const stipend = document.getElementById('stipendInput').value.trim() || 'Not disclosed';
 
     const name = rawName || '[Candidate Name]';
     const pos = rawPos || '[Position Title]';
@@ -547,6 +585,7 @@ function syncPreview() {
     document.getElementById('prevLoc').innerText = loc;
     document.getElementById('prevStart').innerText = sDateRaw ? sDate : '--';
     document.getElementById('prevEnd').innerText = eDateRaw ? eDate : '--';
+    document.getElementById('prevStipend').innerText = stipend;
     document.getElementById('prevRoleClosing').innerText = pos;
 
     // Sync Responsibilities List
@@ -588,7 +627,7 @@ function escapeHtml(str) {
 }
 
 // Attach listeners
-['candName', 'posTitle', 'roleCode', 'empType', 'durationText', 'startDate', 'endDate', 'loc', 'respArea', 'termsArea'].forEach(id => {
+['candName', 'posTitle', 'roleCode', 'empType', 'durationText', 'startDate', 'endDate', 'loc', 'stipendInput', 'respArea', 'termsArea'].forEach(id => {
     document.getElementById(id).addEventListener('input', syncPreview);
     document.getElementById(id).addEventListener('change', syncPreview);
 });
@@ -660,6 +699,7 @@ function openLivePreviewTab() {
     const sDate = sDateRaw ? formatDate(sDateRaw) : '<?php echo date('d-m-Y'); ?>';
     const eDate = eDateRaw ? formatDate(eDateRaw) : '<?php echo date('d-m-Y', strtotime('+45 days')); ?>';
     const loc = document.getElementById('loc').value.trim() || 'Hybrid';
+    const stipend = document.getElementById('stipendInput').value.trim() || 'Not disclosed';
     const issueDate = '<?php echo date('d-m-Y'); ?>';
 
     const capType = type.charAt(0).toUpperCase() + type.slice(1);
@@ -880,6 +920,9 @@ function openLivePreviewTab() {
       </p>
       <p style="margin: 2px 0">
         <span class="bold-text">End Date:</span> ${escapeHtml(eDate)}
+      </p>
+      <p style="margin: 2px 0">
+        <span class="bold-text">Stipend:</span> ${escapeHtml(stipend)}
       </p>
 
       <div class="section-title" style="margin-top: 12px">

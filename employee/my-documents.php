@@ -84,6 +84,30 @@ require_once __DIR__ . '/../includes/employee-sidebar.php';
 ?>
 
 <div class="main-content">
+    <header class="main-header">
+        <div class="header-left">
+            <button class="sidebar-toggle" type="button" aria-label="Toggle Sidebar">
+                <i class="bi bi-list"></i>
+            </button>
+            <h1 class="page-title mb-0">My Official Documents</h1>
+        </div>
+        <div class="header-right">
+            <div class="dropdown">
+                <div class="user-dropdown" data-bs-toggle="dropdown" role="button">
+                    <img src="<?php echo getAvatar($_SESSION['avatar'] ?? ''); ?>" alt="Avatar" class="user-avatar">
+                    <div class="user-info">
+                        <div class="user-name"><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Employee'); ?></div>
+                        <div class="user-role">Employee</div>
+                    </div>
+                </div>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="<?php echo url('employee/profile'); ?>"><i class="bi bi-person me-2"></i>Profile</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="<?php echo url('logout'); ?>"><i class="bi bi-box-arrow-left me-2"></i>Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </header>
     <div class="content-wrapper">
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
