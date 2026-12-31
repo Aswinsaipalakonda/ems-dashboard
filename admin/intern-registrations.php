@@ -44,7 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $domainId = (int)($reg['domain_id'] ?: 1);
                 $domain = fetchOne("SELECT name FROM domains WHERE id = ?", "i", [$domainId]);
                 $domainName = $domain ? $domain['name'] : 'Software Development';
-                $designation = !empty($reg['other_domain']) ? trim($reg['other_domain']) . ' Intern' : $domainName . ' Intern';
+                $baseDomain = !empty($reg['other_domain']) ? trim($reg['other_domain']) : trim($domainName);
+                $designation = preg_match('/\bintern$/i', $baseDomain) ? $baseDomain : $baseDomain . ' Intern';
 
                 $empCode = generateEmployeeId($domainId, 'Intern');
                 $defaultPass = password_hash('password123', PASSWORD_DEFAULT);

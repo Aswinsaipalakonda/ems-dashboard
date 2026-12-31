@@ -50,7 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 
     // Render standalone branded HTML document with letterhead and printable styles
-    $issueDateFormatted = date('d-m-Y');
+    $issueDateRaw = trim($_POST['issue_date'] ?? '');
+    $issueDateFormatted = !empty($issueDateRaw) ? date('d-m-Y', strtotime($issueDateRaw)) : date('d-m-Y');
     $startDateFormatted = date('d-m-Y', strtotime($startDate));
     $endDateFormatted = date('d-m-Y', strtotime($endDate));
 
@@ -347,10 +348,38 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
                     </div>
                     <div class="card-body p-4">
                         <form id="offerForm">
-                            <!-- Select User Auto-fill -->
-                            <div class="mb-3">
+                            <!-- Select User Auto-fill (Searchable) -->
+                            <div class="mb-3 position-relative" id="empSearchWrapper">
                                 <label class="form-label font-weight-bold text-dark small">Select Existing User (Optional)</label>
-                                <select class="form-select" id="empSelector" style="border-radius: 9999px;">
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white border-end-0" style="border-radius: 9999px 0 0 9999px; border-color: #e2e8f0;">
+                                        <i class="bi bi-search text-muted"></i>
+                                    </span>
+                                    <input type="text" class="form-control border-start-0 border-end-0" id="empSearchInput" placeholder="Search by name, ID, email or role..." autocomplete="off" style="border-color: #e2e8f0;">
+                                    <button type="button" class="btn btn-outline-secondary border-start-0 bg-white text-muted d-none" id="empSearchClear" title="Clear selection" style="border-radius: 0 9999px 9999px 0; border-color: #e2e8f0;">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                    <span class="input-group-text bg-white border-start-0" id="empSearchCaret" style="border-radius: 0 9999px 9999px 0; border-color: #e2e8f0; cursor: pointer;">
+                                        <i class="bi bi-chevron-down text-muted small"></i>
+                                    </span>
+                                </div>
+                                <div id="empSearchResults" class="list-group shadow-lg position-absolute w-100 d-none" style="z-index: 1050; max-height: 260px; overflow-y: auto; top: 100%; margin-top: 4px; border-radius: 14px; border: 1px solid #e2e8f0;">
+                                    <?php foreach ($employees as $emp): ?>
+                                        <button type="button"
+                                                class="list-group-item list-group-item-action py-2 px-3 emp-search-item"
+                                                data-id="<?php echo $emp['id']; ?>"
+                                                data-search="<?php echo htmlspecialchars(strtolower($emp['name'] . ' ' . $emp['employee_id'] . ' ' . $emp['email'] . ' ' . ($emp['designation'] ?? 'Intern'))); ?>">
+                                            <div class="fw-semibold text-dark small"><?php echo htmlspecialchars($emp['name']); ?></div>
+                                            <div class="text-muted" style="font-size: 11px;">
+                                                <span class="font-monospace"><?php echo htmlspecialchars($emp['employee_id']); ?></span> &bull; <?php echo htmlspecialchars($emp['designation'] ?? 'Intern'); ?>
+                                            </div>
+                                        </button>
+                                    <?php endforeach; ?>
+                                    <div id="empSearchEmpty" class="list-group-item text-muted small text-center py-3 d-none">
+                                        No matching employees found.
+                                    </div>
+                                </div>
+                                <select class="form-select d-none" id="empSelector">
                                     <option value="">-- Choose Existing Intern/Employee or Enter Below --</option>
                                     <?php foreach ($employees as $emp): ?>
                                         <option value="<?php echo $emp['id']; ?>"
@@ -428,10 +457,16 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
                                 </div>
                             </div>
 
-                            <!-- Stipend -->
-                            <div class="mb-3">
-                                <label class="form-label font-weight-bold text-dark small">Stipend / Compensation</label>
-                                <input type="text" class="form-control" id="stipendInput" name="stipend" value="Not disclosed" placeholder="e.g., Not disclosed, ₹10,000 / month, Unpaid" style="border-radius: 12px;">
+                            <!-- Issue Date & Stipend -->
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label font-weight-bold text-dark small">Issue Date</label>
+                                    <input type="date" class="form-control" id="issueDateInput" name="issue_date" value="<?php echo date('Y-m-d'); ?>" style="border-radius: 12px;">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label font-weight-bold text-dark small">Stipend / Compensation</label>
+                                    <input type="text" class="form-control" id="stipendInput" name="stipend" value="Not disclosed" placeholder="e.g., Not disclosed, ₹10,000 / month, Unpaid" style="border-radius: 12px;">
+                                </div>
                             </div>
 
                             <!-- Responsibilities List -->
@@ -480,7 +515,7 @@ Submit a final report and presentation outlining your work, achievements, and le
                                 Internship Offer Letter
                             </h3>
 
-                            <div style="font-weight: 700; margin-bottom: 3px;" id="prevDate">Date: <?php echo date('d-m-Y'); ?></div>
+                            <div style="font-weight: 700; margin-bottom: 3px;" id="prevDate">Date: <span id="prevIssueDate"><?php echo date('d-m-Y'); ?></span></div>
                             <div style="font-weight: 700; margin-bottom: 10px;" id="prevSubject">Subject: Offer Letter for Software Development Engineer (SDE) Intern</div>
 
                             <p style="margin-bottom: 7px;"><strong>Dear <span id="prevName">[Candidate Name]</span>,</strong></p>
@@ -557,6 +592,8 @@ function syncPreview() {
     const eDate = eDateRaw ? formatDate(eDateRaw) : '[End Date]';
     const loc = document.getElementById('loc').value.trim() || 'Hybrid';
     const stipend = document.getElementById('stipendInput').value.trim() || 'Not disclosed';
+    const issueDateRaw = document.getElementById('issueDateInput').value;
+    const issueDateFormatted = issueDateRaw ? formatDate(issueDateRaw) : '<?php echo date('d-m-Y'); ?>';
 
     const name = rawName || '[Candidate Name]';
     const pos = rawPos || '[Position Title]';
@@ -565,6 +602,7 @@ function syncPreview() {
     const capType = type.charAt(0).toUpperCase() + type.slice(1);
 
     document.getElementById('prevTitle').innerText = capType + ' Offer Letter' + code;
+    document.getElementById('prevIssueDate').innerText = issueDateFormatted;
     document.getElementById('prevSubject').innerText = 'Subject: Offer Letter for ' + pos;
     document.getElementById('prevName').innerText = name;
     document.getElementById('prevPosInline').innerText = pos;
@@ -627,10 +665,89 @@ function escapeHtml(str) {
 }
 
 // Attach listeners
-['candName', 'posTitle', 'roleCode', 'empType', 'durationText', 'startDate', 'endDate', 'loc', 'stipendInput', 'respArea', 'termsArea'].forEach(id => {
+['candName', 'posTitle', 'roleCode', 'empType', 'durationText', 'startDate', 'endDate', 'loc', 'issueDateInput', 'stipendInput', 'respArea', 'termsArea'].forEach(id => {
     document.getElementById(id).addEventListener('input', syncPreview);
     document.getElementById(id).addEventListener('change', syncPreview);
 });
+
+// Searchable Employee Dropdown Logic
+(function initEmpSearch() {
+    const searchInput = document.getElementById('empSearchInput');
+    const resultsBox = document.getElementById('empSearchResults');
+    const clearBtn = document.getElementById('empSearchClear');
+    const caretBtn = document.getElementById('empSearchCaret');
+    const emptyMsg = document.getElementById('empSearchEmpty');
+    const selector = document.getElementById('empSelector');
+    const wrapper = document.getElementById('empSearchWrapper');
+    const items = Array.from(document.querySelectorAll('.emp-search-item'));
+
+    function filterItems(query) {
+        const q = (query || '').trim().toLowerCase();
+        let visibleCount = 0;
+        items.forEach(item => {
+            const hay = item.getAttribute('data-search') || '';
+            const match = !q || hay.includes(q);
+            item.classList.toggle('d-none', !match);
+            if (match) visibleCount++;
+        });
+        emptyMsg.classList.toggle('d-none', visibleCount > 0);
+    }
+
+    function openDropdown() {
+        filterItems(searchInput.value);
+        resultsBox.classList.remove('d-none');
+    }
+
+    function closeDropdown() {
+        resultsBox.classList.add('d-none');
+    }
+
+    searchInput.addEventListener('focus', openDropdown);
+    searchInput.addEventListener('input', function() {
+        clearBtn.classList.toggle('d-none', !this.value);
+        caretBtn.classList.toggle('d-none', !!this.value);
+        openDropdown();
+    });
+
+    caretBtn.addEventListener('click', function() {
+        if (resultsBox.classList.contains('d-none')) {
+            searchInput.focus();
+            openDropdown();
+        } else {
+            closeDropdown();
+        }
+    });
+
+    items.forEach(item => {
+        item.addEventListener('click', function() {
+            const empId = this.getAttribute('data-id');
+            const nameText = this.querySelector('.fw-semibold').innerText;
+            const subText = this.querySelector('.text-muted').innerText.trim();
+            searchInput.value = nameText + ' (' + subText.replace(/\s*•\s*/, ' - ') + ')';
+            clearBtn.classList.remove('d-none');
+            caretBtn.classList.add('d-none');
+            selector.value = empId;
+            selector.dispatchEvent(new Event('change'));
+            closeDropdown();
+        });
+    });
+
+    clearBtn.addEventListener('click', function() {
+        searchInput.value = '';
+        clearBtn.classList.add('d-none');
+        caretBtn.classList.remove('d-none');
+        selector.value = '';
+        selector.dispatchEvent(new Event('change'));
+        searchInput.focus();
+        openDropdown();
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!wrapper.contains(e.target)) {
+            closeDropdown();
+        }
+    });
+})();
 
 // Employee Selector Auto-fill
 document.getElementById('empSelector').addEventListener('change', function() {
@@ -700,7 +817,8 @@ function openLivePreviewTab() {
     const eDate = eDateRaw ? formatDate(eDateRaw) : '<?php echo date('d-m-Y', strtotime('+45 days')); ?>';
     const loc = document.getElementById('loc').value.trim() || 'Hybrid';
     const stipend = document.getElementById('stipendInput').value.trim() || 'Not disclosed';
-    const issueDate = '<?php echo date('d-m-Y'); ?>';
+    const issueDateRaw = document.getElementById('issueDateInput').value;
+    const issueDate = issueDateRaw ? formatDate(issueDateRaw) : '<?php echo date('d-m-Y'); ?>';
 
     const capType = type.charAt(0).toUpperCase() + type.slice(1);
     const cleanCode = rawCode.trim();
